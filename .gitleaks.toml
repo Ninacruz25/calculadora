@@ -1,0 +1,13 @@
+# Configuración de gitleaks: reglas por defecto + una regla propia del proyecto.
+title = "Calculadora de matrices"
+
+[extend]
+# Conserva las reglas que trae gitleaks (AWS, GitHub, Google, Slack, ...)
+useDefault = true
+
+# Regla propia: las API keys de la calculadora tienen el formato cm_live_ + 32 caracteres.
+[[rules]]
+id = "calculadora-api-key"
+description = "API key de la calculadora de matrices"
+regex = '''cm_live_[0-9a-zA-Z]{32}'''
+keywords = ["cm_live_"]
