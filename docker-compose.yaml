@@ -37,3 +37,9 @@ services:
       - ALLOWED_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
     depends_on:
       - calculadora
+    healthcheck:
+      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

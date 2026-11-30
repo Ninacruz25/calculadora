@@ -1,4 +1,5 @@
-"""Regresión de las correcciones de seguridad (ZAP + Burp). Cada test falla en la versión vulnerable."""
+"""Regresión de las correcciones de seguridad (ZAP + Burp). Cada test falla sin el arreglo."""
+
 import http.server
 import threading
 
@@ -12,6 +13,7 @@ VISOR = "http://localhost:8000"
 @pytest.fixture
 def web_ajena():
     """Una 'web maliciosa' real en otro origen (localhost:9999) para probar ataques cross-site."""
+
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(200)
@@ -95,20 +97,27 @@ def test_matrices_son_privadas_por_sesion(playwright: Playwright):
         b.dispose()
 
 
-@pytest.mark.parametrize("ruta,cuerpo", [
-    ("/calc/sumar", {"m1": [[1, 2], [3]], "m2": [[1, 2], [3, 4]]}),        # matriz irregular
-    ("/calc/transponer", {"m": [[1e308, 1e308]]}),                          # valor desmedido
-    ("/calc/determinante", {"m": [[1] * 51] * 51}),                         # 51x51 > límite
-    ("/calc/multiplicar-cadena", {"matrices": [[[1]]] * 11}),               # cadena > 10
-    ("/calc/transformacion", {"escala": 1e308}),                            # fuera de rango
-    ("/matrices", {"nombre": "x" * 61, "datos": [[1]]}),                    # nombre largo
-])
+@pytest.mark.parametrize(
+    "ruta,cuerpo",
+    [
+        ("/calc/sumar", {"m1": [[1, 2], [3]], "m2": [[1, 2], [3, 4]]}),  # matriz irregular
+        ("/calc/transponer", {"m": [[1e308, 1e308]]}),  # valor desmedido
+        ("/calc/determinante", {"m": [[1] * 51] * 51}),  # 51x51 > límite
+        ("/calc/multiplicar-cadena", {"matrices": [[[1]]] * 11}),  # cadena > 10
+        ("/calc/transformacion", {"escala": 1e308}),  # fuera de rango
+        ("/matrices", {"nombre": "x" * 61, "datos": [[1]]}),  # nombre largo
+    ],
+)
 def test_calculadora_rechaza_entradas_abusivas(api, ruta, cuerpo):
     assert api.post(f"{CALC}{ruta}", data=cuerpo).status == 422
 
 
 def test_calculadora_rechaza_nan(api):
-    r = api.post(f"{CALC}/calc/transponer", headers={"content-type": "application/json"}, data=b'{"m":[[NaN]]}')
+    r = api.post(
+        f"{CALC}/calc/transponer",
+        headers={"content-type": "application/json"},
+        data=b'{"m":[[NaN]]}',
+    )
     assert r.status == 422
 
 
@@ -121,4 +130,6 @@ def test_docs_no_expuestos(api):
 def test_calculadora_sigue_calculando(api):
     r = api.post(f"{CALC}/calc/multiplicar", data={"m1": [[1, 2], [3, 4]], "m2": [[5, 6], [7, 8]]})
     assert r.json() == {"resultado": [[19, 22], [43, 50]]}
-    assert api.post(f"{CALC}/calc/determinante", data={"m": [[1, 2], [3, 4]]}).json() == {"resultado": -2.0}
+    assert api.post(f"{CALC}/calc/determinante", data={"m": [[1, 2], [3, 4]]}).json() == {
+        "resultado": -2.0
+    }

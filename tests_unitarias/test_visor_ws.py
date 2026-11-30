@@ -2,6 +2,7 @@
 
 Comprueba que el visor NO calcula (solo reenvía), que valida lo que recibe y que se defiende
 de abusos (ráfagas, orígenes ajenos, nombres con HTML)."""
+
 import importlib.util
 import json
 import os
@@ -60,7 +61,8 @@ def entorno(visor):
     falsa = CalculadoraFalsa()
     with TestClient(visor.app) as cliente:
         visor.app.state.calc = httpx.AsyncClient(
-            transport=httpx.MockTransport(falsa), base_url="http://calculadora")
+            transport=httpx.MockTransport(falsa), base_url="http://calculadora"
+        )
         yield cliente, falsa
 
 
@@ -79,18 +81,21 @@ def test_morph_se_delega_a_la_calculadora(entorno):
     assert json.loads(calc.a("/calc/morph")[0].content) == {"t": 0.5, "resolucion": 5}
 
 
-@pytest.mark.parametrize("mensaje", [
-    {"morph": {"t": 2, "resolucion": 10}},
-    {"morph": {"t": -1, "resolucion": 10}},
-    {"morph": {"t": 0.5, "resolucion": 101}},
-    {"morph": {"t": 0.5, "resolucion": 3}},
-    {"morph": "texto"},
-    {"morph": None},
-    [1, 2, 3],
-    "42",
-    "no es json",
-    '{"morph": {"t": NaN, "resolucion": 10}}',
-])
+@pytest.mark.parametrize(
+    "mensaje",
+    [
+        {"morph": {"t": 2, "resolucion": 10}},
+        {"morph": {"t": -1, "resolucion": 10}},
+        {"morph": {"t": 0.5, "resolucion": 101}},
+        {"morph": {"t": 0.5, "resolucion": 3}},
+        {"morph": "texto"},
+        {"morph": None},
+        [1, 2, 3],
+        "42",
+        "no es json",
+        '{"morph": {"t": NaN, "resolucion": 10}}',
+    ],
+)
 def test_entradas_invalidas_no_llegan_a_la_calculadora_ni_tumban_el_canal(entorno, mensaje):
     cliente, calc = entorno
     with cliente.websocket_connect("/ws/transform") as ws:
@@ -125,8 +130,10 @@ def test_rafaga_de_morph_se_limita(entorno, visor, monkeypatch):
     cliente, calc = entorno
     monkeypatch.setattr(visor.time, "monotonic", lambda: 1000.0)  # misma ventana de 1 s
     with cliente.websocket_connect("/ws/transform") as ws:
-        estados = [enviar(ws, {"morph": {"t": 0.1, "resolucion": 4}})["status"]
-                   for _ in range(visor.MAX_MORPH_POR_SEG + 10)]
+        estados = [
+            enviar(ws, {"morph": {"t": 0.1, "resolucion": 4}})["status"]
+            for _ in range(visor.MAX_MORPH_POR_SEG + 10)
+        ]
     assert estados.count("ok") == visor.MAX_MORPH_POR_SEG
     assert len(calc.a("/calc/morph")) == visor.MAX_MORPH_POR_SEG
 

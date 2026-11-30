@@ -38,22 +38,23 @@ docker compose ps
 Archivo [`modelo-3D/main.py`](modelo-3D/main.py):
 
 ```python
-CALC_URL = os.getenv("CALC_URL", "http://localhost:8001")          # línea 16
+CALC_URL = os.getenv("CALC_URL", "http://localhost:8001")  # línea 16
 
 app.state.calc = httpx.AsyncClient(base_url=CALC_URL, timeout=2.0)  # lifespan
+
 
 async def pedir_transformacion(client, parametros):
     response = await client.post("/calc/transformacion", json=parametros)
     response.raise_for_status()
-    return response.json()["column_major"]                           # 16 floats
+    return response.json()["column_major"]  # 16 floats
 ```
 
 Y el endpoint WebSocket `/ws/transform` lo usa en cada mensaje:
 
 ```python
 data = await websocket.receive_json()
-parametros = {k: float(data.get(k, ...)) for k in ("tx","ty","tz","rx","ry","rz","escala")}
-matrix_4x4 = await pedir_transformacion(client, parametros)   # <- llamada a la calculadora
+parametros = {k: float(data.get(k, ...)) for k in ("tx", "ty", "tz", "rx", "ry", "rz", "escala")}
+matrix_4x4 = await pedir_transformacion(client, parametros)  # <- llamada a la calculadora
 await websocket.send_json({"matrix": matrix_4x4, "status": "ok"})
 ```
 

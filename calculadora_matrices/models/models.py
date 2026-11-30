@@ -5,9 +5,9 @@ import math
 from pydantic import BaseModel, Field, field_validator
 
 # Límites de entrada: sin ellos un solo POST puede agotar CPU o memoria (DoS)
-MAX_DIM = 50            # filas y columnas máximas por matriz
-MAX_CADENA = 10         # matrices máximas en multiplicar-cadena
-MAX_VALOR = 1e12        # |x| máximo: evita inf/NaN al multiplicar
+MAX_DIM = 50  # filas y columnas máximas por matriz
+MAX_CADENA = 10  # matrices máximas en multiplicar-cadena
+MAX_VALOR = 1e12  # |x| máximo: evita inf/NaN al multiplicar
 MAX_NOMBRE = 60
 
 
@@ -35,10 +35,13 @@ class MatrixCreate(BaseModel):
     def datos_validos(cls, v):
         return validar_matriz(v)
 
+
 class MatrixOut(MatrixCreate):
     id: int
 
+
 # Modelos para operaciones sin estado (las matrices viajan en el body, no se guardan)
+
 
 class DosMatrices(BaseModel):
     m1: list[list[float]]
@@ -49,6 +52,7 @@ class DosMatrices(BaseModel):
     def matriz_valida(cls, v):
         return validar_matriz(v)
 
+
 class UnaMatriz(BaseModel):
     m: list[list[float]]
 
@@ -57,9 +61,11 @@ class UnaMatriz(BaseModel):
     def matriz_valida(cls, v):
         return validar_matriz(v)
 
+
 # Rangos de la transformación 3D (finitos y acotados)
 _traslacion = Field(0.0, ge=-1e6, le=1e6, allow_inf_nan=False)
 _angulo = Field(0.0, ge=-1e6, le=1e6, allow_inf_nan=False)
+
 
 class Transformacion(BaseModel):
     tx: float = _traslacion
@@ -69,6 +75,7 @@ class Transformacion(BaseModel):
     ry: float = _angulo
     rz: float = _angulo
     escala: float = Field(1.0, ge=-1e6, le=1e6, allow_inf_nan=False)
+
 
 class CadenaMatrices(BaseModel):
     matrices: list[list[list[float]]]
@@ -87,14 +94,18 @@ class CadenaMatrices(BaseModel):
 
 
 # Morph dona -> taza
-MAX_RESOLUCION = 100    # resolucion² puntos: 100 -> 10.000 vértices, máximo por petición
+MAX_RESOLUCION = 100  # resolucion² puntos: 100 -> 10.000 vértices, máximo por petición
 MIN_RESOLUCION = 4
 
 
 class Morph(BaseModel):
     t: float = Field(ge=0, le=1, allow_inf_nan=False, description="0 = dona, 1 = taza")
-    resolucion: int = Field(30, ge=MIN_RESOLUCION, le=MAX_RESOLUCION,
-                            description="Puntos por lado; la malla tiene resolucion² vértices")
+    resolucion: int = Field(
+        30,
+        ge=MIN_RESOLUCION,
+        le=MAX_RESOLUCION,
+        description="Puntos por lado; la malla tiene resolucion² vértices",
+    )
 
 
 class FiguraCreate(Morph):

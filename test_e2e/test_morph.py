@@ -1,4 +1,5 @@
 """E2E del morph dona -> taza en el visor (requiere `docker compose up`)."""
+
 from playwright.sync_api import Page, expect
 
 

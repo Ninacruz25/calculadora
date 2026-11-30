@@ -1,7 +1,7 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["venv", ".venv", "**/venv"]
+extend-exclude = ["venv", ".venv", "**/venv", "evidencias"]
 
 [tool.ruff.lint]
 # E/W: estilo, F: errores, B: bugbear, S: seguridad (bandit), C90: complejidad

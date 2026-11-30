@@ -42,8 +42,11 @@ app = FastAPI(
 
 # Orígenes de confianza: los únicos que pueden leer la API desde un navegador
 # y abrir el WebSocket. Con "*" + credenciales cualquier web podía usar el visor.
-ALLOWED_ORIGINS = [o.strip() for o in os.getenv(
-    "ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",") if o.strip()]
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000").split(",")
+    if o.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
@@ -65,7 +68,8 @@ async def cabeceras_seguridad(request: Request, call_next):
     resp.headers["Content-Security-Policy"] = (
         "default-src 'self'; script-src 'self'; "
         f"style-src 'self'; img-src 'self' data:; connect-src 'self' ws://{host} wss://{host}; "
-        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
@@ -95,12 +99,8 @@ def cargar_puntos_csv(path: Path) -> list[list[float]]:
         reader = csv.DictReader(file)
         for row in reader:
             try:
-                puntos.append([
-                    float(row["x"]),
-                    float(row["y"]),
-                    float(row["z"])
-                ])
-            except (KeyError, ValueError) as e:
+                puntos.append([float(row["x"]), float(row["y"]), float(row["z"])])
+            except (KeyError, ValueError):
                 # Omitir filas mal formadas o vacías
                 continue
     return puntos
@@ -121,15 +121,15 @@ def generar_esfera(n: int, r: float) -> list[list[float]]:
     angulo_aureo = math.pi * (3 - math.sqrt(5))
     puntos = []
     for i in range(n):
-        y = 1 - 2 * (i + 0.5) / n          # de 1 a -1
-        radio_y = math.sqrt(1 - y * y)     # radio del círculo a esa altura
+        y = 1 - 2 * (i + 0.5) / n  # de 1 a -1
+        radio_y = math.sqrt(1 - y * y)  # radio del círculo a esa altura
         phi = i * angulo_aureo
         puntos.append([r * radio_y * math.cos(phi), r * y, r * radio_y * math.sin(phi)])
     return puntos
 
 
-def generar_cubo(n: int, l: float) -> list[list[float]]:
-    """n puntos sobre las 6 caras de un cubo de lado 2l, repartidos en forma pareja
+def generar_cubo(n: int, lado: float) -> list[list[float]]:
+    """n puntos sobre las 6 caras de un cubo de lado 2·lado, repartidos en forma pareja
     con la secuencia de baja discrepancia R2 (sin aleatoriedad, siempre el mismo resultado)."""
     g = 1.32471795724474602596  # número plástico
     a1, a2 = 1 / g, 1 / (g * g)
@@ -139,8 +139,8 @@ def generar_cubo(n: int, l: float) -> list[list[float]]:
         eje, signo = cara // 2, (1 if cara % 2 == 0 else -1)
         u = ((0.5 + a1 * k) % 1) * 2 - 1
         v = ((0.5 + a2 * k) % 1) * 2 - 1
-        punto = [u * l, v * l]
-        punto.insert(eje, signo * l)       # fija la coordenada del eje de la cara
+        punto = [u * lado, v * lado]
+        punto.insert(eje, signo * lado)  # fija la coordenada del eje de la cara
         puntos.append(punto)
     return puntos
 
@@ -192,8 +192,8 @@ def read_root():
             "figura": "/api/figura/{nombre}",
             "csv_model": "/api/modelo-csv",
             "websocket": "/ws/transform (matriz, {morph}, {guardar})",
-            "viewer": "/view"
-        }
+            "viewer": "/view",
+        },
     }
 
 
@@ -201,10 +201,7 @@ def read_root():
 def obtener_puntos_modelo():
     """Devuelve los vértices 3D parseados desde el archivo CSV."""
     puntos = cargar_puntos_csv(CSV_FILE_PATH)
-    return {
-        "total_puntos": len(puntos),
-        "vertices": puntos
-    }
+    return {"total_puntos": len(puntos), "vertices": puntos}
 
 
 @app.get("/api/figuras")
@@ -218,22 +215,19 @@ def obtener_puntos_figura(nombre: str):
     puntos = obtener_figura(nombre)
     if puntos is None:
         raise HTTPException(404, f"figura desconocida. Opciones: {', '.join(FIGURAS)}")
-    return {
-        "figura": nombre,
-        "total_puntos": len(puntos),
-        "vertices": puntos
-    }
+    return {"figura": nombre, "total_puntos": len(puntos), "vertices": puntos}
 
 
 MAX_CONEXIONES_WS = 20
 MAX_MENSAJES_POR_SEG = 200
 MAX_BYTES_MENSAJE = 1024
-MAX_MORPH_POR_SEG = 20      # cada morph calcula hasta 10.000 vértices: se limita aparte
+MAX_MORPH_POR_SEG = 20  # cada morph calcula hasta 10.000 vértices: se limita aparte
 conexiones_ws = 0
 
 
 class Parametros(BaseModel):
     """Lo único que el visor puede pedir: números finitos y acotados."""
+
     tx: float = Field(0.0, ge=-1000, le=1000, allow_inf_nan=False)
     ty: float = Field(0.0, ge=-1000, le=1000, allow_inf_nan=False)
     tz: float = Field(0.0, ge=-1000, le=1000, allow_inf_nan=False)
@@ -292,7 +286,7 @@ async def responder(
 
 @app.websocket("/ws/transform")
 async def websocket_transform(websocket: WebSocket):
-    """Canal WebSocket: recibe parámetros de movimiento y devuelve la matriz 4x4 calculada por calculadora_matrices."""
+    """Canal WebSocket: recibe movimiento y devuelve la matriz 4x4 de la calculadora."""
     global conexiones_ws
     # El navegador SIEMPRE envía Origin; si no es uno de confianza, es una web ajena
     # intentando usar el visor desde el navegador de la víctima (Cross-Site WebSocket Hijacking).

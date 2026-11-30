@@ -1,15 +1,25 @@
 import os
 import re
 import secrets
+from pathlib import Path
 
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from models.models import (MatrixCreate, DosMatrices, UnaMatriz, CadenaMatrices, Transformacion,
-                           Morph, FiguraCreate)
+from models.models import (
+    MatrixCreate,
+    DosMatrices,
+    UnaMatriz,
+    CadenaMatrices,
+    Transformacion,
+    Morph,
+    FiguraCreate,
+)
 from repository.repository import MatrixRepository, FiguraRepository, LimiteExcedido
 from services import services
+
+WEB = Path(__file__).parent / "web"
 
 # Swagger/OpenAPI solo cuando se pide (ENABLE_DOCS=1): no exponer el mapa de la API por defecto
 DOCS = os.getenv("ENABLE_DOCS") == "1"
@@ -23,9 +33,11 @@ repo = MatrixRepository()
 figuras = FiguraRepository()
 
 # CSP estricta para scripts; los estilos en línea (style="...") siguen permitidos.
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-       "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; "
-       "form-action 'self'; frame-ancestors 'none'")
+CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
 SID_RE = re.compile(r"^[0-9a-f]{32}$")
 
 
@@ -39,8 +51,9 @@ async def sesion_y_cabeceras(request: Request, call_next):
     request.state.sid = sid
     resp = await call_next(request)
     if nueva:
-        resp.set_cookie("sid", sid, httponly=True, samesite="strict",
-                        secure=os.getenv("COOKIE_SECURE") == "1")
+        resp.set_cookie(
+            "sid", sid, httponly=True, samesite="strict", secure=os.getenv("COOKIE_SECURE") == "1"
+        )
     resp.headers["Content-Security-Policy"] = CSP
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["X-Content-Type-Options"] = "nosniff"
@@ -57,111 +70,123 @@ async def sesion_y_cabeceras(request: Request, call_next):
 async def validacion(request: Request, exc: RequestValidationError):
     # Sin "input": el valor rechazado (p. ej. NaN) no se devuelve al cliente ni rompe el JSON
     return JSONResponse(
-        {"detail": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}, status_code=422)
+        {"detail": [{"loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]}, status_code=422
+    )
 
 
-app.mount("/static", StaticFiles(directory="web/static"), name="static")
+app.mount("/static", StaticFiles(directory=WEB / "static"), name="static")
 
 
 @app.get("/")
 def home():
-    return FileResponse("./web/index.html")
+    return FileResponse(WEB / "index.html")
+
 
 @app.post("/matrices")
 def crear_matriz(payload: MatrixCreate, request: Request):
     try:
         return repo.crear(request.state.sid, payload.model_dump())
     except LimiteExcedido as e:
-        raise HTTPException(429, str(e))
+        raise HTTPException(429, str(e)) from e
+
 
 @app.post("/operaciones/sumar")
-def sumar_matrices(id1: int, id2: int, request: Request): 
-    m1, m2 = repo.obtener(request.state.sid, id1), repo.obtener(request.state.sid, id2)     
-    if not m1 or not m2:         
-        raise HTTPException(404, "matriz no encontrada")     
-    try:         
-        return {"resultado": services.sumar(m1["datos"], m2["datos"])} 
-    except ValueError as e:         
-        raise HTTPException(400, str(e))
+def sumar_matrices(id1: int, id2: int, request: Request):
+    m1, m2 = repo.obtener(request.state.sid, id1), repo.obtener(request.state.sid, id2)
+    if not m1 or not m2:
+        raise HTTPException(404, "matriz no encontrada")
+    try:
+        return {"resultado": services.sumar(m1["datos"], m2["datos"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/operaciones/multiplicar")
-def multiplicar_matrices(id1: int, id2: int, request: Request): 
-    m1, m2 = repo.obtener(request.state.sid, id1), repo.obtener(request.state.sid, id2)     
-    if not m1 or not m2:         
-        raise HTTPException(404, "matriz no encontrada")     
-    try:         
-        return {"resultado": services.multiplicar(m1["datos"], m2["datos"])} 
-    except ValueError as e:         
-        raise HTTPException(400, str(e))
+def multiplicar_matrices(id1: int, id2: int, request: Request):
+    m1, m2 = repo.obtener(request.state.sid, id1), repo.obtener(request.state.sid, id2)
+    if not m1 or not m2:
+        raise HTTPException(404, "matriz no encontrada")
+    try:
+        return {"resultado": services.multiplicar(m1["datos"], m2["datos"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/operaciones/transponer")
-def transponer_matriz(id: int, request: Request): 
-    m = repo.obtener(request.state.sid, id)     
-    if not m:         
-        raise HTTPException(404, "matriz no encontrada")     
-    try:         
-        return {"resultado": services.transponer(m["datos"])} 
-    except ValueError as e:         
-        raise HTTPException(400, str(e))
+def transponer_matriz(id: int, request: Request):
+    m = repo.obtener(request.state.sid, id)
+    if not m:
+        raise HTTPException(404, "matriz no encontrada")
+    try:
+        return {"resultado": services.transponer(m["datos"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/operaciones/determinante")
-def determinante_matriz(id: int, request: Request): 
-    m = repo.obtener(request.state.sid, id)     
-    if not m:         
-        raise HTTPException(404, "matriz no encontrada")     
-    try:         
-        return {"resultado": services.determinante(m["datos"])} 
-    except ValueError as e:         
-        raise HTTPException(400, str(e))
+def determinante_matriz(id: int, request: Request):
+    m = repo.obtener(request.state.sid, id)
+    if not m:
+        raise HTTPException(404, "matriz no encontrada")
+    try:
+        return {"resultado": services.determinante(m["datos"])}
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from e
+
 
 @app.get("/matrices")
 def listar_matrices(request: Request):
     return repo.listar(request.state.sid)
 
+
 # Operaciones sin estado: reciben las matrices en el body y no las guardan.
 # Pensadas para que otros servicios (p. ej. modelo-3D) consuman la calculadora.
+
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
 
 @app.post("/calc/sumar")
 def calc_sumar(p: DosMatrices):
     try:
         return {"resultado": services.sumar(p.m1, p.m2)}
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/calc/multiplicar")
 def calc_multiplicar(p: DosMatrices):
     try:
         return {"resultado": services.multiplicar(p.m1, p.m2)}
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/calc/transponer")
 def calc_transponer(p: UnaMatriz):
     try:
         return {"resultado": services.transponer(p.m)}
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/calc/determinante")
 def calc_determinante(p: UnaMatriz):
     try:
         return {"resultado": services.determinante(p.m)}
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
+
 
 @app.post("/calc/transformacion")
 def calc_transformacion(p: Transformacion):
     """Construye M = T · Rz · Ry · Rx · S a partir de traslación, rotación (grados) y escala.
     Devuelve M por filas y aplanada en Column-Major (formato que usa Three.js)."""
     M = services.transformacion(p.tx, p.ty, p.tz, p.rx, p.ry, p.rz, p.escala)
-    return {
-        "resultado": M,
-        "column_major": services.column_major(M)
-    }
+    return {"resultado": M, "column_major": services.column_major(M)}
+
 
 @app.post("/calc/multiplicar-cadena")
 def calc_multiplicar_cadena(p: CadenaMatrices):
@@ -174,7 +199,7 @@ def calc_multiplicar_cadena(p: CadenaMatrices):
             resultado = services.transponer(resultado)
         return {"resultado": resultado}
     except ValueError as e:
-        raise HTTPException(400, str(e))
+        raise HTTPException(400, str(e)) from e
 
 
 @app.post("/calc/morph")

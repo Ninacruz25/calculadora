@@ -67,6 +67,7 @@ Resultado típico:
 import re
 from playwright.sync_api import Page, expect
 
+
 def test_example(page: Page) -> None:
     page.goto("http://localhost:8000/view")
 ```
@@ -77,6 +78,7 @@ def test_example(page: Page) -> None:
 
 ```python
 from playwright.sync_api import Page, expect
+
 
 def test_suma_de_matrices(page: Page) -> None:
     page.goto("/")
@@ -105,7 +107,7 @@ def test_suma_de_matrices(page: Page) -> None:
 ```python
 page.goto("/ruta")
 locator.click()
-locator.fill("texto")            # reemplaza el contenido
+locator.fill("texto")  # reemplaza el contenido
 locator.press("Enter")
 locator.select_option("opcion")
 locator.check() / uncheck()
@@ -168,9 +170,11 @@ Los artefactos se guardan en `test-results/`.
 ```python
 import pytest
 
+
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args):
     return {**browser_context_args, "viewport": {"width": 1280, "height": 800}, "locale": "es-ES"}
+
 
 @pytest.fixture
 def pagina_inicio(page):
@@ -183,6 +187,7 @@ def pagina_inicio(page):
 ```python
 # guarda el estado una vez
 context.storage_state(path="auth.json")
+
 
 # reutilízalo
 @pytest.fixture(scope="session")

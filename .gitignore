@@ -2,6 +2,10 @@ __pycache__/
 *.pyc
 .DS_Store
 .pytest_cache/
+.ruff_cache/
+test-results/
+reports/
+.env
 .venv/
 venv/
 Implementación e Integración de IA y Automatización de Procesos.pdf
