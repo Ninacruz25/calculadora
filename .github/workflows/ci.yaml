@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Para que n8n (o tú) lance el pipeline a mano en cualquier rama
+  workflow_dispatch:
+    inputs:
+      motivo:
+        description: "Quién o qué lo lanzó"
+        required: false
+        default: "manual"
 
 # El pipeline solo necesita leer el código
 permissions:
@@ -107,3 +114,54 @@ jobs:
       - name: Apagar la app
         if: always()
         run: docker compose down
+
+  # Resume el resultado de todas las etapas en resumen.json para que n8n lo lea.
+  # always() = corre aunque otra etapa falle (si no, justo cuando hay error no habría resumen).
+  # No se dispara solo: solo existe dentro de las mismas ejecuciones de arriba.
+  resumen:
+    name: Resumen del pipeline
+    runs-on: ubuntu-latest
+    needs: [calidad, secretos, e2e]
+    if: always()
+
+    steps:
+      - name: Generar resumen.json
+        env:
+          CALIDAD: ${{ needs.calidad.result }}
+          SECRETOS: ${{ needs.secretos.result }}
+          E2E: ${{ needs.e2e.result }}
+          PR: ${{ github.event.pull_request.number }}
+          RAMA: ${{ github.head_ref || github.ref_name }}
+          EVENTO: ${{ github.event_name }}
+          MOTIVO: ${{ github.event.inputs.motivo }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$CALIDAD" = success ] && [ "$SECRETOS" = success ] && [ "$E2E" = success ]; then
+            VEREDICTO=aprobado
+          else
+            VEREDICTO=rechazado
+          fi
+          jq -n \
+            --arg veredicto "$VEREDICTO" \
+            --arg pr "$PR" --arg rama "$RAMA" --arg evento "$EVENTO" \
+            --arg motivo "$MOTIVO" --arg run_id "$RUN_ID" --arg run_url "$RUN_URL" \
+            --arg calidad "$CALIDAD" --arg secretos "$SECRETOS" --arg e2e "$E2E" \
+            '{veredicto: $veredicto,
+              pr: (if $pr == "" then null else ($pr | tonumber) end),
+              rama: $rama, evento: $evento,
+              motivo: (if $motivo == "" then null else $motivo end),
+              run_id: $run_id, run_url: $run_url,
+              etapas: {
+                calidad:  {nombre: "Calidad y pruebas",    resultado: $calidad},
+                secretos: {nombre: "Escaneo de secretos",  resultado: $secretos},
+                e2e:      {nombre: "Pruebas end-to-end",   resultado: $e2e}
+              }}' > resumen.json
+          cat resumen.json
+
+      - name: Subir resumen
+        uses: actions/upload-artifact@v4
+        with:
+          name: resumen
+          path: resumen.json
+          retention-days: 7
