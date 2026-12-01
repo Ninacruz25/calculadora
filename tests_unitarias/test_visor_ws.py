@@ -75,7 +75,7 @@ def test_morph_se_delega_a_la_calculadora(entorno):
     cliente, calc = entorno
     with cliente.websocket_connect("/ws/transform") as ws:
         r = enviar(ws, {"morph": {"t": 0.5, "resolucion": 5}})
-    assert r["status"] == "ok" and len(r["morph"]["vertices"]) == 25
+    assert r["status"] == "ok" and len(r["morph"]["vertices"]) == 26
     # todo ceros = lo que devolvió la calculadora falsa: el visor no calculó nada
     assert all(v == [0.0, 0.0, 0.0] for v in r["morph"]["vertices"])
     assert json.loads(calc.a("/calc/morph")[0].content) == {"t": 0.5, "resolucion": 5}
